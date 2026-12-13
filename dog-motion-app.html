@@ -316,12 +316,35 @@ function connectLiveSocket(){
   liveSocket.onerror = ()=>setStatus('⚠️ LIVE Bridge ချိတ်ဆက်မှု အမှား။');
 }
 
+function quickBurmeseReply(message){
+  const q = String(message || '').toLowerCase()
+    .replace(/[၊။!?！？,.\s]/g,'');
+  if(/နေကောင်းလား|နေကောင်းပါသလား|ဘယ်လိုနေလဲ|ကျန်းမာလား/.test(q)){
+    return 'နေကောင်းပါတယ်။ လာမေးပေးလို့ ကျေးဇူးတင်ပါတယ်နော်။ မိတ်ဆွေရော နေကောင်းရဲ့လား။';
+  }
+  if(/မင်္ဂလာပါ|ဟယ်လို|hello|hi$/.test(q)){
+    return 'မင်္ဂလာပါ မိတ်ဆွေရေ။ LIVE ထဲကို ဝင်လာပေးလို့ ဝမ်းသာပါတယ်နော်။';
+  }
+  if(/နာမည်ဘယ်လိုခေါ်|နာမည်ဘာလဲ/.test(q)){
+    return 'ကျွန်တော့်နာမည် နှင်းဖြူပါ။ မိတ်ဆွေနဲ့ တွေ့ရတာ ဝမ်းသာပါတယ်နော်။';
+  }
+  return '';
+}
+
 async function handleViewerComment(data){
   const viewer = String(data.nickname || data.username || 'မိတ်ဆွေ').slice(0,40);
   const message = String(data.text || '').trim().slice(0,350);
   if(!message) return;
   if(!document.getElementById('readComments').checked) return;
-  await speakText(viewer+' က မေးထားပါတယ်။ '+message);
+
+  // Reply to common Burmese LIVE questions immediately; use AI for other comments.
+  const quickReply = quickBurmeseReply(message);
+  if(quickReply){
+    setStatus('🐕 '+viewer+' ကို ပြန်ဖြေနေပါတယ်...');
+    await speakText(viewer+' ရေ၊ '+quickReply);
+    return;
+  }
+
   setStatus('🤖 '+viewer+' အတွက် မြန်မာလို AI အဖြေ ရှာနေပါတယ်...');
   try{
     const response = await fetch('/ai-reply',{
@@ -334,7 +357,7 @@ async function handleViewerComment(data){
     if(!response.ok) throw new Error(result.error || 'AI အဖြေမရပါ');
     await speakText(viewer+' ရေ၊ '+result.reply);
   }catch(error){
-    setStatus('AI အဖြေမရပါ: '+(error.message||String(error))+'။ OPENAI_API_KEY ကို Render မှာ ထည့်ထားကြောင်း စစ်ပါ။');
+    setStatus('AI အဖြေမရပါ: '+(error.message||String(error))+'။ AI ချိတ်ဆက်မှုကို စစ်ဆေးပါ။');
   }
 }
 
