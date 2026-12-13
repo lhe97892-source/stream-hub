@@ -18,6 +18,13 @@ button{background:#087dcc;color:#fff;font-weight:600;cursor:pointer}
 button:active{transform:scale(.97)}
 #stop{background:#45545e}
 @media(min-width:700px){#controls{bottom:24px}#status{max-width:720px;left:20px;right:auto}}
+#livePanel{position:fixed;top:calc(env(safe-area-inset-top) + 66px);left:10px;right:10px;z-index:30;display:flex;flex-direction:column;gap:7px;padding:10px;border-radius:14px;background:rgba(15,27,35,.94);border:1px solid #ffffff44;box-shadow:0 5px 20px #0006}
+#livePanel input[type=text]{width:100%;max-width:none;min-height:42px}
+#livePanel .liveButtons{display:flex;gap:8px}
+#livePanel button{flex:1;min-height:42px;font-size:14px}
+#livePanel label{display:flex;align-items:center;gap:7px;font-size:13px}
+#livePanel input[type=checkbox]{width:18px;min-height:18px;margin:0}
+#controls{bottom:calc(env(safe-area-inset-bottom) + 12px);padding:8px;background:rgba(15,27,35,.88);border-radius:14px;z-index:25}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
@@ -26,11 +33,15 @@ button:active{transform:scale(.97)}
 <body>
 <div id="stage"></div>
 <div id="status">🐕 AI ခွေးကို ဖွင့်နေပါတယ်...</div>
-<div id="controls">
+<div id="livePanel">
   <input id="tiktokUser" type="text" autocomplete="off" placeholder="TikTok LIVE username (@ မပါဘဲ)">
-  <button id="connectLive" type="button">🔴 LIVE ချိတ်မယ်</button>
-  <button id="disconnectLive" type="button">LIVE ဖြုတ်မယ်</button>
-  <label style="display:flex;align-items:center;gap:6px;background:#243640;padding:8px 10px;border-radius:10px"><input id="readComments" type="checkbox" checked style="min-height:0"> Comment ဖတ်ပြီး AI ပြန်ဖြေမယ်</label>
+  <div class="liveButtons">
+    <button id="connectLive" type="button">🔴 TikTok LIVE ချိတ်မယ်</button>
+    <button id="disconnectLive" type="button">LIVE ဖြုတ်မယ်</button>
+  </div>
+  <label><input id="readComments" type="checkbox" checked> Comment ဖတ်ပြီး AI ပြန်ဖြေမယ်</label>
+</div>
+<div id="controls">
   <input id="words" type="text" autocomplete="off" placeholder="ခွေးပြောမယ့် စကားရေးပါ">
   <button id="speak" type="button">🗣️ ပြောမယ်</button>
   <button id="testVoice" type="button">🔊 အသံစမ်းမယ်</button>
