@@ -345,13 +345,26 @@ function quickBurmeseReply(message){
   return 'မေးပေးလို့ ကျေးဇူးတင်ပါတယ် မိတ်ဆွေရေ။ ကျွန်တော် နှင်းဖြူပါ။ အားလုံး အဆင်ပြေကျန်းမာကြပါစေနော်။';
 }
 
+const handledCommentKeys = new Map();
+
 async function handleViewerComment(data){
   const viewer = String(data.nickname || data.username || 'မိတ်ဆွေ').slice(0,40);
   const message = String(data.text || '').trim().slice(0,350);
   if(!message) return;
   if(!document.getElementById('readComments').checked) return;
 
-  setStatus('💬 '+viewer+' ရဲ့ Comment ရောက်ပါပြီ။ ပြန်ဖြေနေပါတယ်...');
+  // TikTok bridge may deliver the same comment event more than once.
+  // Ignore an identical comment from the same viewer for 60 seconds.
+  const eventId = String(data.commentId || data.comment_id || data.id || '').trim();
+  const commentKey = eventId ? 'id:'+eventId : 'text:'+viewer.toLowerCase()+'|'+message.toLowerCase().replace(/\\s+/g,' ');
+  const now = Date.now();
+  for(const [key, timestamp] of handledCommentKeys){
+    if(now - timestamp > 60000) handledCommentKeys.delete(key);
+  }
+  if(handledCommentKeys.has(commentKey)) return;
+  handledCommentKeys.set(commentKey, now);
+
+  setStatus('💬 '+viewer+' ရဲ့ Comment ရောက်ပါပြီ။ တစ်ကြိမ်သာ ပြန်ဖြေနေပါတယ်...');
   let reply = quickBurmeseReply(message);
   try{
     const response = await fetch('/ai-reply',{
