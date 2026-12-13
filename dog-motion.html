@@ -44,6 +44,8 @@ let dog = null;
 let mixer = null;
 let speaking = false;
 let jawBones = [];
+let audioContext = null;
+let activeAudioSource = null;
 let tailBones = [];
 let headBones = [];
 let blinkTargets = [];
@@ -194,82 +196,72 @@ function animateDog(time){
   }
 }
 
-function availableVoices(){
-  return window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-}
 
-function speakText(text, testOnly=false){
-  if(!('speechSynthesis' in window)){
-    setStatus('❌ ဒီ Browser မှာ အသံဖတ်စနစ် မရနိုင်ပါ။ iPad Safari နဲ့ ပြန်ဖွင့်ပါ။');
-    return;
-  }
-  const synth = window.speechSynthesis;
-  synth.cancel();
-
-  const voices = availableVoices();
-  const burmeseVoice = voices.find(v => /^my([-_]|$)/i.test(v.lang) || /burmese|myanmar/i.test(v.name));
-  const defaultVoice = voices.find(v => v.default) || voices[0] || null;
-  const utterance = new SpeechSynthesisUtterance(text);
-
-  if(testOnly){
-    utterance.text = 'Hello! I am your dog. The sound is working.';
-    utterance.lang = defaultVoice ? defaultVoice.lang : 'en-US';
-    if(defaultVoice) utterance.voice = defaultVoice;
-  } else if(burmeseVoice){
-    utterance.voice = burmeseVoice;
-    utterance.lang = burmeseVoice.lang;
-  } else {
-    // iOS may not include a Burmese system voice. Use its default voice as a fallback.
-    if(defaultVoice){
-      utterance.voice = defaultVoice;
-      utterance.lang = defaultVoice.lang;
-    } else {
-      utterance.lang = navigator.language || 'en-US';
+async function speakText(text, testOnly=false){
+  const words = String(text || '').trim();
+  if(!words){ setStatus('ပြောရန် စာသားရေးပေးပါ။'); return; }
+  try{
+    if(!audioContext){
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if(!AudioContextClass) throw new Error('ဒီ Browser မှာ အသံဖွင့်စနစ် မရပါ');
+      audioContext = new AudioContextClass();
     }
-  }
-
-  utterance.rate = 0.9;
-  utterance.pitch = 1.0;
-  utterance.volume = 1.0;
-  utterance.onstart = () => {
+    if(audioContext.state === 'suspended') await audioContext.resume();
+    if(activeAudioSource){
+      try{ activeAudioSource.stop(); }catch(e){}
+      activeAudioSource = null;
+    }
+    speaking = false;
+    setStatus('🗣️ မြန်မာအသံ ထုတ်နေပါတယ်...');
+    const response = await fetch('/voice',{
+      method:'POST',
+      credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        text: testOnly ? 'မင်္ဂလာပါ။ ကျွန်တော်က AI ခွေးလေးပါ။' : words,
+        voice:'my-MM-NilarNeural'
+      })
+    });
+    if(!response.ok){
+      const data = await response.json().catch(()=>({}));
+      throw new Error(data.error || 'မြန်မာအသံထုတ်မရပါ။ Login ဝင်ထားကြောင်း စစ်ပါ။');
+    }
+    const bytes = await response.arrayBuffer();
+    const audioBuffer = await audioContext.decodeAudioData(bytes);
+    const source = audioContext.createBufferSource();
+    activeAudioSource = source;
+    source.buffer = audioBuffer;
+    source.connect(audioContext.destination);
     speaking = true;
-    setStatus(testOnly
-      ? '🔊 အသံစမ်းနေပါတယ်...'
-      : (burmeseVoice
-        ? '🗣️ မြန်မာအသံနဲ့ ပြောနေပါတယ်...'
-        : '🗣️ စက်ထဲက ရနိုင်တဲ့ အသံနဲ့ ဖတ်နေပါတယ်။ မြန်မာအသံမပါရင် မြန်မာစာကို မှန်ကန်စွာ မဖတ်နိုင်နိုင်ပါ။'));
-  };
-  utterance.onend = () => {
+    source.onended = ()=>{
+      if(activeAudioSource === source) activeAudioSource = null;
+      speaking = false;
+      setStatus('🐕 စကားပြောပြီးပါပြီ။');
+    };
+    source.start(0);
+    setStatus('🐕 မြန်မာအသံနဲ့ ပြောနေပါတယ်။');
+  }catch(error){
     speaking = false;
-    setStatus(testOnly
-      ? '✅ အသံစမ်းပြီးပါပြီ။ အသံကြားရပါသလား။'
-      : '🐕 စကားပြောပြီးပါပြီ။');
-  };
-  utterance.onerror = (event) => {
-    speaking = false;
-    setStatus('❌ အသံဖွင့်မရပါ: ' + (event.error || 'unknown') + '။ iPad အသံ/Safari ကို စစ်ပါ။');
-  };
-  synth.speak(utterance);
+    activeAudioSource = null;
+    setStatus('❌ အသံအမှား: ' + (error.message || String(error)));
+  }
 }
-
 function speakDog(){
-  const words = document.getElementById('words').value.trim();
-  if(!words){ setStatus('စကားအရင်ရေးပေးပါ။'); return; }
-  speakText(words, false);
+  speakText(document.getElementById('words').value, false);
 }
-
 function testVoice(){
-  speakText('Hello! I am your dog. The sound is working.', true);
+  speakText('မင်္ဂလာပါ။ ကျွန်တော်က AI ခွေးလေးပါ။', true);
 }
-
 function stopDog(){
-  if('speechSynthesis' in window) window.speechSynthesis.cancel();
+  if(activeAudioSource){
+    try{ activeAudioSource.stop(); }catch(e){}
+    activeAudioSource = null;
+  }
   speaking = false;
   setStatus('🐕 အသံရပ်ထားပါတယ်။');
 }
 document.getElementById('speak').addEventListener('click',speakDog);
 document.getElementById('testVoice').addEventListener('click',testVoice);
-if('speechSynthesis' in window){ window.speechSynthesis.getVoices(); window.speechSynthesis.addEventListener('voiceschanged',()=>window.speechSynthesis.getVoices()); }
 document.getElementById('stop').addEventListener('click',stopDog);
 document.getElementById('words').addEventListener('keydown',e=>{if(e.key==='Enter') speakDog();});
 
