@@ -318,7 +318,7 @@ function connectLiveSocket(){
 
 function quickBurmeseReply(message){
   const q = String(message || '').toLowerCase()
-    .replace(/[၊။!?！？,.\s]/g,'');
+    .replace(/[၊။!?！？,.\\s]/g,'');
   if(/နေကောင်းလား|နေကောင်းပါသလား|ဘယ်လိုနေလဲ|ကျန်းမာလား/.test(q)){
     return 'နေကောင်းပါတယ်။ လာမေးပေးလို့ ကျေးဇူးတင်ပါတယ်နော်။ မိတ်ဆွေရော နေကောင်းရဲ့လား။';
   }
@@ -328,7 +328,7 @@ function quickBurmeseReply(message){
   if(/နာမည်ဘယ်လိုခေါ်|နာမည်ဘာလဲ/.test(q)){
     return 'ကျွန်တော့်နာမည် နှင်းဖြူပါ။ မိတ်ဆွေနဲ့ တွေ့ရတာ ဝမ်းသာပါတယ်နော်။';
   }
-  return '';
+  return 'မေးပေးလို့ ကျေးဇူးတင်ပါတယ် မိတ်ဆွေရေ။ ကျွန်တော် နှင်းဖြူပါ။ အားလုံး အဆင်ပြေကျန်းမာကြပါစေနော်။';
 }
 
 async function handleViewerComment(data){
@@ -337,15 +337,8 @@ async function handleViewerComment(data){
   if(!message) return;
   if(!document.getElementById('readComments').checked) return;
 
-  // Reply to common Burmese LIVE questions immediately; use AI for other comments.
-  const quickReply = quickBurmeseReply(message);
-  if(quickReply){
-    setStatus('🐕 '+viewer+' ကို ပြန်ဖြေနေပါတယ်...');
-    await speakText(viewer+' ရေ၊ '+quickReply);
-    return;
-  }
-
-  setStatus('🤖 '+viewer+' အတွက် မြန်မာလို AI အဖြေ ရှာနေပါတယ်...');
+  setStatus('💬 '+viewer+' ရဲ့ Comment ရောက်ပါပြီ။ ပြန်ဖြေနေပါတယ်...');
+  let reply = quickBurmeseReply(message);
   try{
     const response = await fetch('/ai-reply',{
       method:'POST',
@@ -354,11 +347,12 @@ async function handleViewerComment(data){
       body:JSON.stringify({text:message,username:viewer,dogName:'နှင်းဖြူ'})
     });
     const result = await response.json().catch(()=>({}));
-    if(!response.ok) throw new Error(result.error || 'AI အဖြေမရပါ');
-    await speakText(viewer+' ရေ၊ '+result.reply);
+    if(response.ok && result.reply) reply = String(result.reply).slice(0,650);
+    else setStatus('AI အဖြေမရပါ။ အခြေခံမြန်မာအဖြေနဲ့ ပြန်ဖြေနေပါတယ်...');
   }catch(error){
-    setStatus('AI အဖြေမရပါ: '+(error.message||String(error))+'။ AI ချိတ်ဆက်မှုကို စစ်ဆေးပါ။');
+    setStatus('AI ချိတ်ဆက်မရပါ။ အခြေခံမြန်မာအဖြေနဲ့ ပြန်ဖြေနေပါတယ်...');
   }
+  await speakText(viewer+' ရေ၊ '+reply);
 }
 
 const livePanel = document.getElementById('livePanel');
