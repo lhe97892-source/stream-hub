@@ -18,6 +18,7 @@ button{background:#087dcc;color:#fff;font-weight:600;cursor:pointer}
 button:active{transform:scale(.97)}
 #stop{background:#45545e}
 @media(min-width:700px){#controls{bottom:24px}#status{max-width:720px;left:20px;right:auto}}
+#toggleLivePanel{position:fixed!important;top:calc(env(safe-area-inset-top) + 10px)!important;right:10px!important;z-index:100001!important;min-height:40px;padding:9px 12px;background:#087dcc!important;color:#fff!important;border:1px solid #ffffffaa!important;border-radius:12px!important;font-size:13px!important;box-shadow:0 4px 14px #0008!important}#livePanel{top:calc(env(safe-area-inset-top) + 60px)!important}#livePanel[hidden]{display:none!important}
 #livePanel{position:fixed!important;top:calc(env(safe-area-inset-top) + 10px)!important;left:10px!important;right:10px!important;z-index:99999!important;display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;flex-direction:column;gap:7px;padding:10px;border-radius:14px;background:#10212df5;border:2px solid #ffffffaa;box-shadow:0 5px 20px #0009}
 #livePanel input[type=text]{width:100%;max-width:none;min-height:42px}
 #livePanel .liveButtons{display:flex;gap:8px}
@@ -33,6 +34,7 @@ button:active{transform:scale(.97)}
 <body>
 <div id="stage"></div>
 <div id="status">🐕 AI ခွေးကို ဖွင့်နေပါတယ်...</div>
+<button id="toggleLivePanel" type="button" aria-expanded="true">🙈 LIVE ခလုတ်ဖျောက်မယ်</button>
 <div id="livePanel">
   <input id="tiktokUser" type="text" autocomplete="off" placeholder="TikTok LIVE username (@ မပါဘဲ)">
   <div class="liveButtons">
@@ -334,6 +336,15 @@ async function handleViewerComment(data){
     setStatus('AI အဖြေမရပါ: '+(error.message||String(error))+'။ OPENAI_API_KEY ကို Render မှာ ထည့်ထားကြောင်း စစ်ပါ။');
   }
 }
+
+const livePanel = document.getElementById('livePanel');
+const toggleLivePanel = document.getElementById('toggleLivePanel');
+toggleLivePanel.addEventListener('click',()=>{
+  const isHidden = livePanel.hidden;
+  livePanel.hidden = !isHidden;
+  toggleLivePanel.textContent = isHidden ? '🙈 LIVE ခလုတ်ဖျောက်မယ်' : '👀 LIVE ခလုတ်ပြန်ဖော်မယ်';
+  toggleLivePanel.setAttribute('aria-expanded', String(isHidden));
+});
 
 document.getElementById('connectLive').addEventListener('click',async()=>{
   const username=document.getElementById('tiktokUser').value.trim().replace(/^@/,'');
