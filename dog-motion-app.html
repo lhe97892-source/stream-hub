@@ -27,6 +27,10 @@ button:active{transform:scale(.97)}
 <div id="stage"></div>
 <div id="status">🐕 AI ခွေးကို ဖွင့်နေပါတယ်...</div>
 <div id="controls">
+  <input id="tiktokUser" type="text" autocomplete="off" placeholder="TikTok LIVE username (@ မပါဘဲ)">
+  <button id="connectLive" type="button">🔴 LIVE ချိတ်မယ်</button>
+  <button id="disconnectLive" type="button">LIVE ဖြုတ်မယ်</button>
+  <label style="display:flex;align-items:center;gap:6px;background:#243640;padding:8px 10px;border-radius:10px"><input id="readComments" type="checkbox" checked style="min-height:0"> Comment ဖတ်ပြီး AI ပြန်ဖြေမယ်</label>
   <input id="words" type="text" autocomplete="off" placeholder="ခွေးပြောမယ့် စကားရေးပါ">
   <button id="speak" type="button">🗣️ ပြောမယ်</button>
   <button id="testVoice" type="button">🔊 အသံစမ်းမယ်</button>
@@ -233,17 +237,22 @@ async function speakText(text, testOnly=false){
     source.buffer = audioBuffer;
     source.connect(audioContext.destination);
     speaking = true;
-    source.onended = ()=>{
-      if(activeAudioSource === source) activeAudioSource = null;
-      speaking = false;
-      setStatus('🐕 စကားပြောပြီးပါပြီ။');
-    };
-    source.start(0);
     setStatus('🐕 မြန်မာအသံနဲ့ ပြောနေပါတယ်။');
+    await new Promise(resolve=>{
+      source.onended = ()=>{
+        if(activeAudioSource === source) activeAudioSource = null;
+        speaking = false;
+        setStatus('🐕 စကားပြောပြီးပါပြီ။');
+        resolve(true);
+      };
+      source.start(0);
+    });
+    return true;
   }catch(error){
     speaking = false;
     activeAudioSource = null;
     setStatus('❌ အသံအမှား: ' + (error.message || String(error)));
+    return false;
   }
 }
 function speakDog(){
@@ -264,6 +273,81 @@ document.getElementById('speak').addEventListener('click',speakDog);
 document.getElementById('testVoice').addEventListener('click',testVoice);
 document.getElementById('stop').addEventListener('click',stopDog);
 document.getElementById('words').addEventListener('keydown',e=>{if(e.key==='Enter') speakDog();});
+
+let liveSocket = null;
+let commentWork = Promise.resolve();
+
+function connectLiveSocket(){
+  if(liveSocket && (liveSocket.readyState===WebSocket.OPEN || liveSocket.readyState===WebSocket.CONNECTING)) return;
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  liveSocket = new WebSocket(protocol + '//' + location.host + '/ws');
+  liveSocket.onopen = ()=>setStatus('🔗 TikTok Bridge ကို ချိတ်ဆက်ထားပါတယ်။ LIVE username ထည့်ပြီး ချိတ်ပါ။');
+  liveSocket.onmessage = event=>{
+    let data;
+    try{ data=JSON.parse(event.data); }catch(e){ return; }
+    if(data.type==='status'){
+      setStatus(data.connected ? '✅ TikTok LIVE ချိတ်ထားသည်: @'+data.username : '🔌 Bridge ချိတ်ထားသည်။ TikTok LIVE မချိတ်ရသေးပါ။');
+    }else if(data.type==='comment'){
+      commentWork = commentWork.then(()=>handleViewerComment(data)).catch(error=>{
+        setStatus('Comment ဖြေဆိုမှု အမှား: '+(error.message||String(error)));
+      });
+    }else if(data.type==='member'){
+      const viewer = data.nickname || data.username || 'မိတ်ဆွေ';
+      commentWork = commentWork.then(()=>speakText('မင်္ဂလာပါ '+viewer+' ရေ။ StreamHub Mya AI ခွေးလေးက ကြိုဆိုပါတယ်။'));
+    }else if(data.type==='error'){
+      setStatus('TikTok အမှား: '+(data.message||'မသိသောအမှား'));
+    }
+  };
+  liveSocket.onclose = ()=>setStatus('⚠️ LIVE Bridge connection ပြတ်သွားသည်။ Login ဝင်ထားကြောင်း စစ်ပါ။');
+  liveSocket.onerror = ()=>setStatus('⚠️ LIVE Bridge ချိတ်ဆက်မှု အမှား။');
+}
+
+async function handleViewerComment(data){
+  const viewer = String(data.nickname || data.username || 'မိတ်ဆွေ').slice(0,40);
+  const message = String(data.text || '').trim().slice(0,350);
+  if(!message) return;
+  if(!document.getElementById('readComments').checked) return;
+  await speakText(viewer+' က မေးထားပါတယ်။ '+message);
+  setStatus('🤖 '+viewer+' အတွက် မြန်မာလို AI အဖြေ ရှာနေပါတယ်...');
+  try{
+    const response = await fetch('/ai-reply',{
+      method:'POST',
+      credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text:message,username:viewer,dogName:'နှင်းဖြူ'})
+    });
+    const result = await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(result.error || 'AI အဖြေမရပါ');
+    await speakText(viewer+' ရေ၊ '+result.reply);
+  }catch(error){
+    setStatus('AI အဖြေမရပါ: '+(error.message||String(error))+'။ OPENAI_API_KEY ကို Render မှာ ထည့်ထားကြောင်း စစ်ပါ။');
+  }
+}
+
+document.getElementById('connectLive').addEventListener('click',async()=>{
+  const username=document.getElementById('tiktokUser').value.trim().replace(/^@/,'');
+  if(!username){ setStatus('TikTok LIVE username ကို အရင်ထည့်ပါ။'); return; }
+  connectLiveSocket();
+  setStatus('⏳ TikTok LIVE ကို ချိတ်ဆက်နေပါတယ်...');
+  try{
+    const response=await fetch('/connect',{
+      method:'POST',credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username})
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(result.error||'LIVE ချိတ်မရပါ');
+    setStatus('✅ LIVE ချိတ်ဆက်မှု စတင်ပါပြီ: @'+username);
+  }catch(error){
+    setStatus('❌ LIVE ချိတ်မရပါ: '+(error.message||String(error)));
+  }
+});
+document.getElementById('disconnectLive').addEventListener('click',async()=>{
+  try{ await fetch('/disconnect',{method:'POST',credentials:'same-origin'}); }catch(e){}
+  if(liveSocket){ liveSocket.close(); liveSocket=null; }
+  setStatus('LIVE ဖြုတ်ထားပါတယ်။');
+});
+connectLiveSocket();
 
 function animate(){
   requestAnimationFrame(animate);
