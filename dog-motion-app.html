@@ -306,8 +306,10 @@ function connectLiveSocket(){
         setStatus('Comment ဖြေဆိုမှု အမှား: '+(error.message||String(error)));
       });
     }else if(data.type==='member'){
-      const viewer = data.nickname || data.username || 'မိတ်ဆွေ';
-      commentWork = commentWork.then(()=>speakText('မင်္ဂလာပါ '+viewer+' ရေ။ StreamHub Mya AI ခွေးလေးက ကြိုဆိုပါတယ်။'));
+      const viewer = String(data.nickname || data.username || 'မိတ်ဆွေ').slice(0,40);
+      setStatus('🐾 '+viewer+' LIVE ထဲဝင်လာပါပြီ။ နှင်းဖြူက ကြိုဆိုစကားပြောနေပါတယ်...');
+      const welcome = 'မင်္ဂလာပါ '+viewer+' ရေ။ ကျွန်တော်က နှင်းဖြူပါ။ LIVE ထဲကို ဝင်လာပေးလို့ အရမ်းဝမ်းသာပါတယ်နော်။ ကျွန်တော်နဲ့ စကားပြောရတာ ပျော်ပါတယ်။ ဘာမေးချင်လဲ၊ ဘာပြောချင်လဲ Comment ရေးခဲ့ပါဦးနော်။';
+      commentWork = commentWork.then(()=>speakText(welcome));
     }else if(data.type==='error'){
       setStatus('TikTok အမှား: '+(data.message||'မသိသောအမှား'));
     }
