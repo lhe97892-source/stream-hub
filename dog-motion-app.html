@@ -17,7 +17,8 @@ input{flex:1 1 190px;max-width:420px;min-width:0;background:#fff;color:#111;font
 button{background:#087dcc;color:#fff;font-weight:700;cursor:pointer;position:relative;z-index:2}
 button:active{transform:scale(.97)}
 #stop{background:#45545e}
-#toggleLivePanel{position:fixed!important;top:calc(env(safe-area-inset-top) + 8px)!important;right:10px!important;z-index:100001!important;min-height:42px;padding:9px 11px;background:#087dcc!important;color:#fff!important;border:1px solid #ffffffaa!important;border-radius:12px!important;font-size:12px!important;box-shadow:0 4px 14px #0008!important}
+#toggleLivePanel{position:fixed!important;right:12px!important;bottom:calc(env(safe-area-inset-bottom) + 14px)!important;top:auto!important;z-index:100001!important;min-height:46px;padding:11px 14px;background:#087dcc!important;color:#fff!important;border:2px solid #ffffffcc!important;border-radius:16px!important;font-size:13px!important;box-shadow:0 4px 16px #000a!important}
+#controls[hidden]{display:none!important}
 #livePanel{position:fixed!important;top:calc(env(safe-area-inset-top) + 60px)!important;left:10px!important;right:10px!important;z-index:35!important;display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;flex-direction:column;gap:7px;padding:10px;border-radius:14px;background:#10212df5;border:2px solid #ffffffaa;box-shadow:0 5px 20px #0009}
 #livePanel[hidden]{display:none!important}
 #livePanel input[type=text]{width:100%;max-width:none;min-height:42px}
@@ -34,8 +35,8 @@ button:active{transform:scale(.97)}
 <body>
 <div id="stage"></div>
 <div id="status">🐕 AI ခွေးကို ဖွင့်နေပါတယ်...</div>
-<button id="toggleLivePanel" type="button" aria-expanded="true">🙈 LIVE ခလုတ်ဖျောက်မယ်</button>
-<div id="livePanel">
+<button id="toggleLivePanel" type="button" aria-expanded="false">👆 ခလုတ်များပြန်ဖော်မယ်</button>
+<div id="livePanel" hidden>
   <input id="tiktokUser" type="text" autocomplete="off" placeholder="TikTok LIVE username (@ မပါဘဲ)">
   <div class="liveButtons">
     <button id="connectLive" type="button">🔴 TikTok LIVE ချိတ်မယ်</button>
@@ -43,7 +44,7 @@ button:active{transform:scale(.97)}
   </div>
   <label><input id="readComments" type="checkbox" checked> Comment ဖတ်ပြီး AI ပြန်ဖြေမယ်</label>
 </div>
-<div id="controls">
+<div id="controls" hidden>
   <input id="words" type="text" autocomplete="off" placeholder="ခွေးပြောမယ့် စကားရေးပါ">
   <button id="speak" type="button">🗣️ ပြောမယ်</button>
   <button id="testVoice" type="button">🔊 အသံစမ်းမယ်</button>
@@ -338,11 +339,15 @@ async function handleViewerComment(data){
 }
 
 const livePanel = document.getElementById('livePanel');
+const controlsPanel = document.getElementById('controls');
 const toggleLivePanel = document.getElementById('toggleLivePanel');
+
+// Keep one floating button visible. It hides/shows every control panel together.
 toggleLivePanel.addEventListener('click',()=>{
-  const isHidden = livePanel.hidden;
+  const isHidden = controlsPanel.hidden && livePanel.hidden;
+  controlsPanel.hidden = !isHidden;
   livePanel.hidden = !isHidden;
-  toggleLivePanel.textContent = isHidden ? '🙈 LIVE ခလုတ်ဖျောက်မယ်' : '👀 LIVE ခလုတ်ပြန်ဖော်မယ်';
+  toggleLivePanel.textContent = isHidden ? '🙈 ခလုတ်များဖျောက်မယ်' : '👆 ခလုတ်များပြန်ဖော်မယ်';
   toggleLivePanel.setAttribute('aria-expanded', String(isHidden));
 });
 
