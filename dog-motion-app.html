@@ -41,7 +41,7 @@ button:active{transform:scale(.97)}
 <body>
 <div id="stage"></div>
 <div id="status">🐕 နှင်းဖြူ AI ခွေးကို ဖွင့်နေပါတယ်...</div>
-<div style="position:fixed;left:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:4;font-size:10px;color:#ffffffb8;pointer-events:none">Golden Retriever by vinish.dev · CC BY 4.0</div>
+<div style="position:fixed;left:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:4;font-size:10px;color:#ffffffb8;pointer-events:none">Siberian Husky by vinish.dev · CC BY 4.0</div>
 <button id="toggleLivePanel" type="button" aria-expanded="false">👆 ခလုတ်များပြန်ဖော်မယ်</button>
 <div id="livePanel" hidden>
   <input id="tiktokUser" type="text" autocomplete="off" placeholder="TikTok LIVE username (@ မပါဘဲ)">
@@ -63,7 +63,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const statusEl = document.getElementById('status');
 const stage = document.getElementById('stage');
-const MODEL_URL = 'https://vinish-models.pages.dev/dogs/golden-retriever.glb';
+const MODEL_URL = 'https://vinish-models.pages.dev/dogs/siberian-husky.glb';
 
 let dog = null;
 let mixer = null;
@@ -535,7 +535,7 @@ loadDog();
     }
 
     const facialInfo = 'မျက်တောင် ' + blinkTargets.length + ' | ပါးစပ် ' + mouthTargets.length + ' | Sit animation ' + (sitAction ? 'ရှိသည်' : 'မရှိပါ') + ' | Bark animation ' + (barkAction ? 'ရှိသည်' : 'မရှိပါ');
-    setStatus('✅ Golden Retriever ခွေးအစစ်ဆန်သော 3D မော်ဒယ် ပေါ်လာပါပြီ။ ' + (sitAction ? 'ထိုင်နေသော Sit animation ကို ဖွင့်ထားပါတယ်။' : 'Sit animation မတွေ့ပါ၊ Idle ကို ဖွင့်ထားပါတယ်။') + ' ' + facialInfo);
+    setStatus('✅ Siberian Husky အဖြူမီးခိုးရောင် အမွေးထူသော 3D ခွေးမော်ဒယ် ပေါ်လာပါပြီ။ ' + (sitAction ? 'ထိုင်နေသော Sit animation ကို ဖွင့်ထားပါတယ်။' : 'Sit animation မတွေ့ပါ၊ Idle ကို ဖွင့်ထားပါတယ်။') + ' ' + facialInfo);
     console.log('Loaded dog model', {animations:modelAnimations,tailBones:tailBones.length,headBones:headBones.length,earBones:earBones.length,legBones:legBones.length,bodyBones:bodyBones.length,jawBones:jawBones.length,blinkTargets:blinkTargets.length,mouthTargets:mouthTargets.length,tongueTargets:tongueTargets.length});
   }catch(error){
     console.error('Dog model load failed:',error);
