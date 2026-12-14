@@ -375,7 +375,7 @@ function quickBurmeseReply(message){
   if(/မင်္ဂလာနံနက်|မနက်ခင်း|goodmorning/.test(q)){
     return 'မင်္ဂလာနံနက်ခင်းပါနော်။ ဒီနေ့လေး ပျော်ရွှင်အဆင်ပြေပါစေ။';
   }
-  return 'မိတ်ဆွေပြောတာကို နားထောင်နေပါတယ်နော်။ နည်းနည်းလေး ထပ်ရှင်းပြပေးမလား။';
+  return null;
 }
 
 const handledCommentKeys = new Map();
@@ -398,7 +398,8 @@ async function handleViewerComment(data){
   handledCommentKeys.set(commentKey, now);
 
   setStatus('💬 '+viewer+' ရဲ့ Comment ရောက်ပါပြီ။ တစ်ကြိမ်သာ ပြန်ဖြေနေပါတယ်...');
-  let reply = quickBurmeseReply(message);
+  let reply = null;
+  const knownReply = quickBurmeseReply(message);
   try{
     const response = await fetch('/ai-reply',{
       method:'POST',
@@ -407,10 +408,24 @@ async function handleViewerComment(data){
       body:JSON.stringify({text:message,username:viewer,dogName:'နှင်းဖြူ'})
     });
     const result = await response.json().catch(()=>({}));
-    if(response.ok && result.reply) reply = String(result.reply).slice(0,650);
-    else setStatus('AI အဖြေမရပါ။ အခြေခံမြန်မာအဖြေနဲ့ ပြန်ဖြေနေပါတယ်...');
+    if(response.ok && result.reply){
+      reply = String(result.reply).slice(0,650);
+      setStatus('🧠 AI က Comment အဓိပ္ပာယ်ကို နားလည်ပြီး ပြန်ဖြေနေပါတယ်။');
+    }else if(knownReply){
+      reply = knownReply;
+      setStatus('AI ခဏမရသေးပါ။ သိထားတဲ့မေးခွန်းအတွက် အဖြေနဲ့ ပြန်ဖြေနေပါတယ်။');
+    }else{
+      setStatus('⚠️ AI အဖြေမရသေးပါ။ Render ရဲ့ AI ချိတ်ဆက်မှုကို စစ်ဆေးပါ။');
+      return;
+    }
   }catch(error){
-    setStatus('AI ချိတ်ဆက်မရပါ။ အခြေခံမြန်မာအဖြေနဲ့ ပြန်ဖြေနေပါတယ်...');
+    if(knownReply){
+      reply = knownReply;
+      setStatus('AI ခဏမရသေးပါ။ သိထားတဲ့မေးခွန်းအတွက် အဖြေနဲ့ ပြန်ဖြေနေပါတယ်။');
+    }else{
+      setStatus('⚠️ AI ချိတ်ဆက်မရသေးပါ။ ဒီ Comment ကို မမှန်တဲ့အဖြေ မပြောဘဲ ကျော်ထားပါတယ်။');
+      return;
+    }
   }
   await speakText(viewer+' ရေ၊ '+reply);
 }
