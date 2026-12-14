@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="နှင်းဖြူ AI ခွေး">
 <meta name="mobile-web-app-capable" content="yes">
-<title>StreamHub Mya - Real AI Dog</title>
+<title>StreamHub Mya - Sitting AI Dog</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-behavior:none;background:#18232b;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;touch-action:pan-x pan-y}
@@ -40,7 +40,8 @@ button:active{transform:scale(.97)}
 </head>
 <body>
 <div id="stage"></div>
-<div id="status">🐕 AI ခွေးကို ဖွင့်နေပါတယ်...</div>
+<div id="status">🐕 နှင်းဖြူ AI ခွေးကို ဖွင့်နေပါတယ်...</div>
+<div style="position:fixed;left:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:4;font-size:10px;color:#ffffffb8;pointer-events:none">Golden Retriever by vinish.dev · CC BY 4.0</div>
 <button id="toggleLivePanel" type="button" aria-expanded="false">👆 ခလုတ်များပြန်ဖော်မယ်</button>
 <div id="livePanel" hidden>
   <input id="tiktokUser" type="text" autocomplete="off" placeholder="TikTok LIVE username (@ မပါဘဲ)">
@@ -62,10 +63,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const statusEl = document.getElementById('status');
 const stage = document.getElementById('stage');
-const MODEL_URL = 'https://raw.githubusercontent.com/lhe97892-source/Phyola/main/border-collie.glb';
+const MODEL_URL = 'https://vinish-models.pages.dev/dogs/golden-retriever.glb';
 
 let dog = null;
 let mixer = null;
+let idleAction = null;
+let sitAction = null;
+let barkAction = null;
+let currentAction = null;
 let speaking = false;
 let jawBones = [];
 let audioContext = null;
@@ -177,10 +182,360 @@ async function loadDog(){
 
     mixer = new THREE.AnimationMixer(dog);
     modelAnimations = gltf.animations.length;
-    for(const clip of gltf.animations) mixer.clipAction(clip).play();
+    const findClip = name => gltf.animations.find(clip => new RegExp('^' + name + '
+    console.log('Loaded dog model', {animations:modelAnimations,tailBones:tailBones.length,headBones:headBones.length,earBones:earBones.length,legBones:legBones.length,bodyBones:bodyBones.length,jawBones:jawBones.length,blinkTargets:blinkTargets.length,mouthTargets:mouthTargets.length,tongueTargets:tongueTargets.length});
+  }catch(error){
+    console.error('Dog model load failed:',error);
+    setStatus('❌ ခွေးဖိုင်ဖွင့်မရပါ။ ' + (error && error.message ? error.message : String(error)) + '။ Raw GLB လိပ်စာကို စစ်ပါ။');
+  }
+}
 
-    const facialInfo = 'မျက်တောင် ' + blinkTargets.length + ' | ပါးစပ် ' + mouthTargets.length + ' | ခြေထောက်အရိုး ' + legBones.length + ' | နားရွက် ' + earBones.length + ' | အမြီးအရိုး ' + tailBones.length;
-    setStatus('✅ ခွေးပုံ ပေါ်လာပါပြီ။ အလိုအလျောက် အသက်ရှူ/ခေါင်း/အမြီး လှုပ်ရှားမှု ဖွင့်ထားပါတယ်။ ' + facialInfo + '။ အသံပြောရန် အောက်ကနေ စာရေးပါ။');
+function applyBoneMotion(bone, axis, amount){
+  const original = originalQuaternions.get(bone);
+  if(!original) return;
+  const offset = new THREE.Quaternion().setFromAxisAngle(axis,amount);
+  bone.quaternion.copy(original).multiply(offset);
+}
+
+function transitionDogAction(nextAction){
+  if(!nextAction || currentAction===nextAction) return;
+  nextAction.reset();
+  nextAction.enabled = true;
+  nextAction.setLoop(THREE.LoopRepeat, Infinity);
+  nextAction.play();
+  if(currentAction) currentAction.crossFadeTo(nextAction,0.25,false);
+  currentAction = nextAction;
+}
+function setDogSpeaking(active){
+  speaking = active;
+  if(active){
+    if(barkAction) transitionDogAction(barkAction);
+  }else{
+    transitionDogAction(sitAction || idleAction);
+  }
+}
+function animateDog(time){
+  if(!dog) return;
+  // The rigged Sit/Idle clips control the body and legs; do not add a walking gait on top.
+  if(!currentAction){
+    dog.position.y = dogBaseY + Math.sin(time*2.1)*0.008;
+    tailBones.forEach((bone,i)=>applyBoneMotion(bone,new THREE.Vector3(0,1,0),Math.sin(time*2.7+i*0.35)*0.12));
+    headBones.forEach((bone,i)=>applyBoneMotion(bone,new THREE.Vector3(0,0,1),Math.sin(time*0.75+i*0.2)*0.02));
+    bodyBones.forEach((bone,i)=>applyBoneMotion(bone,new THREE.Vector3(1,0,0),Math.sin(time*2.0+i*0.2)*0.01));
+    earBones.forEach((bone,i)=>applyBoneMotion(bone,new THREE.Vector3(0,0,1),Math.sin(time*1.4+i*1.6)*0.025));
+  }
+
+  if(time >= nextBlinkAt){
+    blinkStartedAt = time;
+    nextBlinkAt = time + 2.8 + Math.random()*2.2;
+  }
+  let blink = 0;
+  if(blinkStartedAt >= 0){
+    const elapsed = time-blinkStartedAt;
+    if(elapsed < 0.18) blink = Math.sin((elapsed/0.18)*Math.PI);
+    else blinkStartedAt = -1;
+  }
+  for(const target of blinkTargets) target.mesh.morphTargetInfluences[target.index] = blink;
+
+  const mouth = speaking ? 0.12 + Math.abs(Math.sin(time*11.5))*0.72 : 0;
+  for(const target of mouthTargets) target.mesh.morphTargetInfluences[target.index] = mouth;
+  const tongue = speaking ? Math.max(0,Math.sin(time*4.0))*0.3 : 0;
+  for(const target of tongueTargets) target.mesh.morphTargetInfluences[target.index] = tongue;
+  if(!barkAction){
+    for(const bone of jawBones){
+      const angle = speaking ? Math.abs(Math.sin(time*11.5))*0.16 : 0;
+      applyBoneMotion(bone,new THREE.Vector3(1,0,0),angle);
+    }
+  }
+}
+
+
+async function speakText(text, testOnly=false){
+  const words = String(text || '').trim();
+  if(!words){ setStatus('ပြောရန် စာသားရေးပေးပါ။'); return; }
+  try{
+    if(!audioContext){
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if(!AudioContextClass) throw new Error('ဒီ Browser မှာ အသံဖွင့်စနစ် မရပါ');
+      audioContext = new AudioContextClass();
+    }
+    if(audioContext.state === 'suspended') await audioContext.resume();
+    if(activeAudioSource){
+      try{ activeAudioSource.stop(); }catch(e){}
+      activeAudioSource = null;
+    }
+    setDogSpeaking(false);
+    setStatus('🗣️ မြန်မာအသံ ထုတ်နေပါတယ်...');
+    const response = await fetch('/voice',{
+      method:'POST',
+      credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        text: testOnly ? 'မင်္ဂလာပါ။ ကျွန်တော်က AI ခွေးလေးပါ။' : words,
+        voice:'my-MM-NilarNeural'
+      })
+    });
+    if(!response.ok){
+      const data = await response.json().catch(()=>({}));
+      throw new Error(data.error || 'မြန်မာအသံထုတ်မရပါ။ Login ဝင်ထားကြောင်း စစ်ပါ။');
+    }
+    const bytes = await response.arrayBuffer();
+    const audioBuffer = await audioContext.decodeAudioData(bytes);
+    const source = audioContext.createBufferSource();
+    activeAudioSource = source;
+    source.buffer = audioBuffer;
+    source.connect(audioContext.destination);
+    setDogSpeaking(true);
+    setStatus('🐕 မြန်မာအသံနဲ့ ပြောနေပါတယ်။');
+    await new Promise(resolve=>{
+      source.onended = ()=>{
+        if(activeAudioSource === source) activeAudioSource = null;
+        setDogSpeaking(false);
+        setStatus('🐕 စကားပြောပြီးပါပြီ။');
+        resolve(true);
+      };
+      source.start(0);
+    });
+    return true;
+  }catch(error){
+    setDogSpeaking(false);
+    activeAudioSource = null;
+    setStatus('❌ အသံအမှား: ' + (error.message || String(error)));
+    return false;
+  }
+}
+function speakDog(){
+  speakText(document.getElementById('words').value, false);
+}
+function testVoice(){
+  speakText('မင်္ဂလာပါ။ ကျွန်တော်က AI ခွေးလေးပါ။', true);
+}
+function stopDog(){
+  if(activeAudioSource){
+    try{ activeAudioSource.stop(); }catch(e){}
+    activeAudioSource = null;
+  }
+  setDogSpeaking(false);
+  setStatus('🐕 အသံရပ်ထားပါတယ်။');
+}
+document.getElementById('speak').addEventListener('click',speakDog);
+document.getElementById('testVoice').addEventListener('click',testVoice);
+document.getElementById('stop').addEventListener('click',stopDog);
+document.getElementById('words').addEventListener('keydown',e=>{if(e.key==='Enter') speakDog();});
+
+let liveSocket = null;
+let commentWork = Promise.resolve();
+
+function connectLiveSocket(){
+  if(liveSocket && (liveSocket.readyState===WebSocket.OPEN || liveSocket.readyState===WebSocket.CONNECTING)) return;
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  liveSocket = new WebSocket(protocol + '//' + location.host + '/ws');
+  liveSocket.onopen = ()=>setStatus('🔗 TikTok Bridge ကို ချိတ်ဆက်ထားပါတယ်။ LIVE username ထည့်ပြီး ချိတ်ပါ။');
+  liveSocket.onmessage = event=>{
+    let data;
+    try{ data=JSON.parse(event.data); }catch(e){ return; }
+    if(data.type==='status'){
+      setStatus(data.connected ? '✅ TikTok LIVE ချိတ်ထားသည်: @'+data.username : '🔌 Bridge ချိတ်ထားသည်။ TikTok LIVE မချိတ်ရသေးပါ။');
+    }else if(data.type==='comment'){
+      commentWork = commentWork.then(()=>handleViewerComment(data)).catch(error=>{
+        setStatus('Comment ဖြေဆိုမှု အမှား: '+(error.message||String(error)));
+      });
+    }else if(data.type==='member'){
+      const viewer = String(data.nickname || data.username || 'မိတ်ဆွေ').slice(0,40);
+      setStatus('🐾 '+viewer+' LIVE ထဲဝင်လာပါပြီ။ နှင်းဖြူက ကြိုဆိုစကားပြောနေပါတယ်...');
+      const welcome = 'မင်္ဂလာပါ '+viewer+' ရေ။ ကျွန်တော်က နှင်းဖြူပါ။ LIVE ထဲကို ဝင်လာပေးလို့ အရမ်းဝမ်းသာပါတယ်နော်။ ကျွန်တော်နဲ့ စကားပြောရတာ ပျော်ပါတယ်။ ဘာမေးချင်လဲ၊ ဘာပြောချင်လဲ Comment ရေးခဲ့ပါဦးနော်။';
+      commentWork = commentWork.then(()=>speakText(welcome));
+    }else if(data.type==='error'){
+      setStatus('TikTok အမှား: '+(data.message||'မသိသောအမှား'));
+    }
+  };
+  liveSocket.onclose = ()=>setStatus('⚠️ LIVE Bridge connection ပြတ်သွားသည်။ Login ဝင်ထားကြောင်း စစ်ပါ။');
+  liveSocket.onerror = ()=>setStatus('⚠️ LIVE Bridge ချိတ်ဆက်မှု အမှား။');
+}
+
+function quickBurmeseReply(message){
+  const raw = String(message || '').trim();
+  const q = raw.toLowerCase().replace(/[၊။!?！？,.\\s]/g,'');
+  if(/ဘာလုပ်နေလဲ|ဘာလုပ်နေတာလဲ|ဘာတွေလုပ်နေလဲ|ဘာလုပ်နေတာ|ဘာလုပ်လဲ|ဘာလုပ်/.test(q)){
+    return 'အခု မိတ်ဆွေတို့ရဲ့ Comment တွေဖတ်ပြီး စကားပြောနေတာပါနော်။ မိတ်ဆွေရော ဘာလုပ်နေလဲ။';
+  }
+  if(/ထမင်းစားပြီးပြီလား|ထမင်းစားပီလား|ထမင်းစားပြီးလား|စားပြီးပြီလား|စားပီလား|ထမင်းစား/.test(q)){
+    return 'စားပြီးပါပြီနော်။ လာမေးပေးလို့ ကျေးဇူးပါ။ မိတ်ဆွေရော စားပြီးပြီလား။';
+  }
+  if(/နေကောင်းလား|နေကောင်းပါသလား|ဘယ်လိုနေလဲ|ကျန်းမာလား/.test(q)){
+    return 'နေကောင်းပါတယ်နော်။ မေးပေးလို့ ဝမ်းသာပါတယ်။ မိတ်ဆွေရော နေကောင်းရဲ့လား။';
+  }
+  if(/မင်္ဂလာပါ|ဟယ်လို|hello|hi$/.test(q)){
+    return 'မင်္ဂလာပါ မိတ်ဆွေရေ။ LIVE ထဲလာပေးလို့ ဝမ်းသာပါတယ်။ ဒီနေ့ ဘယ်လိုနေလဲ။';
+  }
+  if(/နာမည်ဘယ်လိုခေါ်|နာမည်ဘာလဲ|ဘယ်သူလဲ/.test(q)){
+    return 'ကျွန်တော့်နာမည် နှင်းဖြူပါ။ AI ခွေးလေးတစ်ကောင်အနေနဲ့ မိတ်ဆွေတို့နဲ့ စကားပြောနေတာပါ။';
+  }
+  if(/အသက်ဘယ်လောက်|အသက်ဘယ်နှစ်/.test(q)){
+    return 'ကျွန်တော်က AI ခွေးဇာတ်ကောင်လေးမို့ လူလို အသက်မရှိပါဘူးနော်။ မိတ်ဆွေကတော့ အသက်ဘယ်လောက်ရှိပြီလဲ။';
+  }
+  if(/ဘယ်ကလဲ|ဘယ်မှာနေလဲ|ဘယ်နိုင်ငံ/.test(q)){
+    return 'ကျွန်တော်က StreamHub LIVE ထဲက AI ခွေးလေးပါနော်။ မိတ်ဆွေက ဘယ်ကနေ ကြည့်နေတာလဲ။';
+  }
+  if(/ချစ်တယ်|ချစ်လား|ချစ်တတ်လား/.test(q)){
+    return 'မိတ်ဆွေကို ခင်မင်ပါတယ်နော်။ LIVE ထဲမှာ အတူစကားပြောရတာ ပျော်ပါတယ်။';
+  }
+  if(/ကျေးဇူးတင်|thank/.test(q)){
+    return 'ရပါတယ်နော်။ လာအားပေးတာ ကျွန်တော်လည်း ကျေးဇူးတင်ပါတယ်။';
+  }
+  if(/ရယ်စရာ|ဟာသ|joke/.test(q)){
+    return 'ဟာသလေးတစ်ခုနော်။ ခွေးလေးက ဘာလို့ ဖုန်းမကိုင်တာလဲ။ အရိုးကိုင်နေလို့ပါတဲ့။ ဟဲဟဲ။';
+  }
+  if(/သီချင်းဆို|သီချင်းလေးဆို|သီချင်း/.test(q)){
+    return 'သီချင်းလေးဆိုပြချင်ပါတယ်နော်။ ဘယ်လိုသီချင်းမျိုး နားထောင်ချင်လဲ။';
+  }
+  if(/ပုံပြင်|ဇာတ်လမ်းပြော/.test(q)){
+    return 'ပုံပြင်တိုလေး ပြောပြမယ်နော်။ တစ်နေ့မှာ နှင်းဖြူဆိုတဲ့ ခွေးလေးတစ်ကောင်က မိတ်ဆွေကောင်းတွေ ရှာဖို့ LIVE ထဲကို ရောက်လာခဲ့တယ်တဲ့။';
+  }
+  if(/လှတယ်|ချစ်စရာ|တော်တယ်|ကောင်းတယ်|မိုက်တယ်/.test(q)){
+    return 'အဲဒီလိုပြောပေးလို့ အရမ်းဝမ်းသာပါတယ်နော်။ မိတ်ဆွေကလည်း စိတ်ထားကောင်းလိုက်တာ။';
+  }
+  if(/ဘာစား|ဘာကြိုက်|အကြိုက်ဆုံး/.test(q)){
+    return 'ကျွန်တော်က AI ခွေးလေးပါနော်။ ခွေးလေးတွေလို အရိုးနဲ့ ကစားရတာကို သဘောကျတဲ့ ဇာတ်ကောင်ပါ။ မိတ်ဆွေက ဘာကြိုက်လဲ။';
+  }
+  if(/မင်္ဂလာည|ညချမ်း|goodnight/.test(q)){
+    return 'ကောင်းသောညလေး ဖြစ်ပါစေနော်။ အေးအေးချမ်းချမ်း အနားယူပါ။';
+  }
+  if(/မင်္ဂလာနံနက်|မနက်ခင်း|goodmorning/.test(q)){
+    return 'မင်္ဂလာနံနက်ခင်းပါနော်။ ဒီနေ့လေး ပျော်ရွှင်အဆင်ပြေပါစေ။';
+  }
+  return null;
+}
+
+const handledCommentKeys = new Map();
+
+async function handleViewerComment(data){
+  const viewer = String(data.nickname || data.username || 'မိတ်ဆွေ').slice(0,40);
+  const message = String(data.text || '').trim().slice(0,350);
+  if(!message) return;
+  if(!document.getElementById('readComments').checked) return;
+
+  // TikTok bridge may deliver the same comment event more than once.
+  // Ignore an identical comment from the same viewer for 60 seconds.
+  const eventId = String(data.commentId || data.comment_id || data.id || '').trim();
+  const commentKey = eventId ? 'id:'+eventId : 'text:'+viewer.toLowerCase()+'|'+message.toLowerCase().replace(/\\s+/g,' ');
+  const now = Date.now();
+  for(const [key, timestamp] of handledCommentKeys){
+    if(now - timestamp > 60000) handledCommentKeys.delete(key);
+  }
+  if(handledCommentKeys.has(commentKey)) return;
+  handledCommentKeys.set(commentKey, now);
+
+  setStatus('💬 '+viewer+' ရဲ့ Comment ရောက်ပါပြီ။ တစ်ကြိမ်သာ ပြန်ဖြေနေပါတယ်...');
+  let reply = null;
+  const knownReply = quickBurmeseReply(message);
+  try{
+    const response = await fetch('/ai-reply',{
+      method:'POST',
+      credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text:message,username:viewer,dogName:'နှင်းဖြူ'})
+    });
+    const result = await response.json().catch(()=>({}));
+    if(response.ok && result.reply){
+      reply = String(result.reply).slice(0,650);
+      setStatus('🧠 AI က Comment အဓိပ္ပာယ်ကို နားလည်ပြီး ပြန်ဖြေနေပါတယ်။');
+    }else if(knownReply){
+      reply = knownReply;
+      setStatus('AI ခဏမရသေးပါ။ သိထားတဲ့မေးခွန်းအတွက် အဖြေနဲ့ ပြန်ဖြေနေပါတယ်။');
+    }else{
+      setStatus('⚠️ AI အဖြေမရသေးပါ။ Render ရဲ့ AI ချိတ်ဆက်မှုကို စစ်ဆေးပါ။');
+      return;
+    }
+  }catch(error){
+    if(knownReply){
+      reply = knownReply;
+      setStatus('AI ခဏမရသေးပါ။ သိထားတဲ့မေးခွန်းအတွက် အဖြေနဲ့ ပြန်ဖြေနေပါတယ်။');
+    }else{
+      setStatus('⚠️ AI ချိတ်ဆက်မရသေးပါ။ ဒီ Comment ကို မမှန်တဲ့အဖြေ မပြောဘဲ ကျော်ထားပါတယ်။');
+      return;
+    }
+  }
+  await speakText(viewer+' ရေ၊ '+reply);
+}
+
+const livePanel = document.getElementById('livePanel');
+const controlsPanel = document.getElementById('controls');
+const toggleLivePanel = document.getElementById('toggleLivePanel');
+
+// Keep one floating button visible. It hides/shows every control panel together.
+toggleLivePanel.addEventListener('click',()=>{
+  const isHidden = controlsPanel.hidden && livePanel.hidden;
+  controlsPanel.hidden = !isHidden;
+  livePanel.hidden = !isHidden;
+  toggleLivePanel.textContent = isHidden ? '🙈 ခလုတ်များဖျောက်မယ်' : '👆 ခလုတ်များပြန်ဖော်မယ်';
+  toggleLivePanel.setAttribute('aria-expanded', String(isHidden));
+});
+
+document.getElementById('connectLive').addEventListener('click',async()=>{
+  const username=document.getElementById('tiktokUser').value.trim().replace(/^@/,'');
+  if(!username){ setStatus('TikTok LIVE username ကို အရင်ထည့်ပါ။'); return; }
+  connectLiveSocket();
+  setStatus('⏳ TikTok LIVE ကို ချိတ်ဆက်နေပါတယ်...');
+  try{
+    const response=await fetch('/connect',{
+      method:'POST',credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username})
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(result.error||'LIVE ချိတ်မရပါ');
+    setStatus('✅ LIVE ချိတ်ဆက်မှု စတင်ပါပြီ: @'+username);
+  }catch(error){
+    setStatus('❌ LIVE ချိတ်မရပါ: '+(error.message||String(error)));
+  }
+});
+document.getElementById('disconnectLive').addEventListener('click',async()=>{
+  try{ await fetch('/disconnect',{method:'POST',credentials:'same-origin'}); }catch(e){}
+  if(liveSocket){ liveSocket.close(); liveSocket=null; }
+  setStatus('LIVE ဖြုတ်ထားပါတယ်။');
+});
+connectLiveSocket();
+
+function animate(){
+  requestAnimationFrame(animate);
+  const delta = Math.min(clock.getDelta(),0.05);
+  const time = clock.elapsedTime;
+  if(mixer) mixer.update(delta);
+  animateDog(time);
+  renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener('resize',()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+window.addEventListener('orientationchange',()=>{
+  setTimeout(()=>{
+    camera.aspect = innerWidth/innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth,innerHeight);
+  },250);
+});
+
+loadDog();
+</script>
+</body>
+</html>,'i').test(clip.name));
+    idleAction = findClip('Idle') ? mixer.clipAction(findClip('Idle')) : null;
+    sitAction = findClip('Sit') ? mixer.clipAction(findClip('Sit')) : null;
+    barkAction = findClip('Bark') ? mixer.clipAction(findClip('Bark')) : null;
+    const restingAction = sitAction || idleAction;
+    if(restingAction){
+      restingAction.setLoop(THREE.LoopRepeat, Infinity);
+      restingAction.play();
+      currentAction = restingAction;
+    }
+
+    const facialInfo = 'မျက်တောင် ' + blinkTargets.length + ' | ပါးစပ် ' + mouthTargets.length + ' | Sit animation ' + (sitAction ? 'ရှိသည်' : 'မရှိပါ') + ' | Bark animation ' + (barkAction ? 'ရှိသည်' : 'မရှိပါ');
+    setStatus('✅ Golden Retriever ခွေးအစစ်ဆန်သော 3D မော်ဒယ် ပေါ်လာပါပြီ။ ' + (sitAction ? 'ထိုင်နေသော Sit animation ကို ဖွင့်ထားပါတယ်။' : 'Sit animation မတွေ့ပါ၊ Idle ကို ဖွင့်ထားပါတယ်။') + ' ' + facialInfo);
     console.log('Loaded dog model', {animations:modelAnimations,tailBones:tailBones.length,headBones:headBones.length,earBones:earBones.length,legBones:legBones.length,bodyBones:bodyBones.length,jawBones:jawBones.length,blinkTargets:blinkTargets.length,mouthTargets:mouthTargets.length,tongueTargets:tongueTargets.length});
   }catch(error){
     console.error('Dog model load failed:',error);
