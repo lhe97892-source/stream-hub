@@ -550,58 +550,6 @@ function applyBoneMotion(bone, axis, amount){
   bone.quaternion.copy(original).multiply(offset);
 }
 
-function animateDog(time){
-  if(!dog) return;
-
-  // Gentle body breathing without accumulating position drift.
-  dog.position.y = dogBaseY + Math.sin(time*2.1)*0.008;
-
-  tailBones.forEach((bone,i)=>{
-    applyBoneMotion(bone,new THREE.Vector3(0,1,0),Math.sin(time*2.7+i*0.35)*0.17);
-  });
-  headBones.forEach((bone,i)=>{
-    applyBoneMotion(bone,new THREE.Vector3(0,0,1),Math.sin(time*0.75+i*0.2)*0.025);
-  });
-  // Subtle breathing through chest and spine bones.
-  bodyBones.forEach((bone,i)=>{
-    applyBoneMotion(bone,new THREE.Vector3(1,0,0),Math.sin(time*2.0+i*0.2)*0.014);
-  });
-  // Gentle natural idle stepping; only actual leg bones are animated.
-  const gait = Math.sin(time*4.2);
-  const blend = 0.5 + 0.5*Math.sin(time*0.28-1.0);
-  legBones.forEach((bone,i)=>{
-    const n=bone.name.toLowerCase();
-    const left=/left|_l|\.l\b/.test(n);
-    const phase=gait*(left?1:-1)+(i%2)*Math.PI;
-    applyBoneMotion(bone,new THREE.Vector3(1,0,0),Math.sin(phase)*0.13*blend);
-  });
-  earBones.forEach((bone,i)=>{
-    applyBoneMotion(bone,new THREE.Vector3(0,0,1),Math.sin(time*1.4+i*1.6)*0.035);
-  });
-
-  if(time >= nextBlinkAt){
-    blinkStartedAt = time;
-    nextBlinkAt = time + 2.8 + Math.random()*2.2;
-  }
-  let blink = 0;
-  if(blinkStartedAt >= 0){
-    const elapsed = time-blinkStartedAt;
-    if(elapsed < 0.18) blink = Math.sin((elapsed/0.18)*Math.PI);
-    else blinkStartedAt = -1;
-  }
-  for(const target of blinkTargets) target.mesh.morphTargetInfluences[target.index] = blink;
-
-  const mouth = speaking ? 0.12 + Math.abs(Math.sin(time*11.5))*0.72 : 0;
-  for(const target of mouthTargets) target.mesh.morphTargetInfluences[target.index] = mouth;
-  const tongue = speaking ? Math.max(0,Math.sin(time*4.0))*0.3 : 0;
-  for(const target of tongueTargets) target.mesh.morphTargetInfluences[target.index] = tongue;
-  for(const bone of jawBones){
-    const angle = speaking ? Math.abs(Math.sin(time*11.5))*0.16 : 0;
-    applyBoneMotion(bone,new THREE.Vector3(1,0,0),angle);
-  }
-}
-
-
 async function speakText(text, testOnly=false){
   const words = String(text || '').trim();
   if(!words){ setStatus('ပြောရန် စာသားရေးပေးပါ။'); return; }
